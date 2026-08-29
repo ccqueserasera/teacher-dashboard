@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>班主任粉嫩可愛工作台</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Sortable.js for Drag and Drop -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', 'Fredoka', sans-serif;
+            background-color: #FFF5F7;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #F4C2C2;
+            border-radius: 10px;
+        }
+
+        .ghost-card {
+            opacity: 0.4;
+            transform: scale(0.95);
+        }
+        .drag-handle {
+            cursor: grab;
+        }
+        .drag-handle:active {
+            cursor: grabbing;
+        }
+
+        .highlight-cell {
+            background-color: #fef08a !important;
+            color: #854d0e !important;
+            font-weight: bold;
+            box-shadow: inset 0 0 0 2px #eab308;
+        }
+
+        @media print {
+            aside, header, .no-print {
+                display: none !important;
+            }
+            main {
+                overflow: visible !important;
+                background: white !important;
+                padding: 0 !important;
+            }
+            .tab-content {
+                display: block !important;
+                page-break-after: always;
+            }
+            .seat-card {
+                border: 1px solid #ccc !important;
+                box-shadow: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-gray-700 flex h-screen overflow-hidden">
+
+    <!-- 側邊導航欄 -->
+    <aside id="sidebar" class="bg-pink-50 border-r-2 border-pink-100 flex flex-col transition-all duration-300 w-64 z-20 shrink-0 relative">
+        <div class="p-4 flex items-center justify-between border-b border-pink-100">
+            <div class="flex items-center gap-3 sidebar-text">
+                <div class="w-10 h-10 rounded-2xl bg-pink-200 flex items-center justify-center text-pink-500 font-bold text-xl shadow-sm">
+                    <i class="fa-solid fa-shapes"></i>
+                </div>
+                <span class="font-bold text-lg text-pink-900 tracking-wide">班主任工作台</span>
+            </div>
+            <button onclick="toggleSidebar()" class="p-2 rounded-xl hover:bg-pink-100 text-pink-600 transition">
+                <i class="fa-solid fa-bars text-xl"></i>
+            </button>
+        </div>
+
+        <nav class="flex-1 p-3 space-y-2 overflow-y-auto">
+            <button onclick="switchTab('dashboard')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-pink-400 text-white font-medium shadow-sm transition hover:bg-pink-500" data-tab="dashboard">
+                <i class="fa-solid fa-house text-lg"></i>
+                <span class="sidebar-text">工作台</span>
+            </button>
+            <button onclick="switchTab('seating')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-pink-800 hover:bg-pink-100/70 font-medium transition" data-tab="seating">
+                <i class="fa-solid fa-border-all text-lg"></i>
+                <span class="sidebar-text">座位表</span>
+            </button>
+            <button onclick="switchTab('committee')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-pink-800 hover:bg-pink-100/70 font-medium transition" data-tab="committee">
+                <i class="fa-solid fa-users text-lg"></i>
+                <span class="sidebar-text">班會幹事名單</span>
+            </button>
+            <button onclick="switchTab('timetable')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-pink-800 hover:bg-pink-100/70 font-medium transition" data-tab="timetable">
+                <i class="fa-solid fa-calendar-days text-lg"></i>
+                <span class="sidebar-text">課程時間表</span>
+            </button>
+        </nav>
+    </aside>
+
+    <!-- 主內容區域 -->
+    <main class="flex-1 flex flex-col h-full overflow-hidden bg-[#FFF5F7]">
+        
+        <header class="h-16 border-b border-pink-100 flex items-center justify-between px-6 bg-white/60 backdrop-blur">
+            <h1 id="page-title" class="text-xl font-bold text-pink-900">總覽工作台</h1>
+            <div class="flex items-center gap-3">
+                <button onclick="window.print()" class="px-3 py-1.5 bg-purple-100 hover:bg-purple-200 text-purple-700 text-xs font-bold rounded-xl transition flex items-center gap-1 shadow-sm">
+                    <i class="fa-solid fa-print"></i> 列印全頁
+                </button>
+                <button onclick="exportAllData()" class="px-3 py-1.5 bg-pink-100 hover:bg-pink-200 text-pink-700 text-xs font-bold rounded-xl transition flex items-center gap-1 shadow-sm">
+                    <i class="fa-solid fa-download"></i> 導出數據
+                </button>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
+
+            <!-- 1. 工作台首頁 -->
+            <section id="tab-dashboard" class="tab-content block space-y-6">
+                <div class="bg-white p-6 rounded-3xl border border-pink-100 shadow-sm flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-5">
+                        <div class="w-16 h-16 rounded-3xl bg-pink-100 text-pink-500 flex items-center justify-center text-3xl shadow-inner">
+                            <i class="fa-solid fa-cloud-sun animate-pulse"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-pink-400 uppercase tracking-wider mb-0.5">今日天氣與日期</div>
+                            <div class="text-2xl font-bold text-pink-950 flex items-center gap-3">
+                                <span id="dash-date">2026/08/29</span>
+                                <span class="text-sm bg-pink-50 text-pink-700 border border-pink-200 px-2.5 py-0.5 rounded-lg">星期六</span>
+                            </div>
+                            <div class="text-xs text-gray-400 mt-1">氣溫：26°C | 氣候：晴朗舒適 | 適合戶外活動與學習</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-3xl border border-pink-100 shadow-sm space-y-3">
+                        <h3 class="font-bold text-pink-900 flex items-center gap-2">
+                            <i class="fa-solid fa-clipboard-list text-pink-400"></i> 今日班級備忘錄
+                        </h3>
+                        <textarea class="w-full bg-pink-50/30 border border-pink-100 rounded-2xl p-3 text-sm focus:outline-none focus:border-pink-300" rows="5" placeholder="輸入今日待辦事項..."></textarea>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-3xl border border-pink-100 shadow-sm space-y-4">
+                        <h3 class="font-bold text-pink-900 flex items-center gap-2">
+                            <i class="fa-solid fa-bolt text-pink-400"></i> 快速功能導航
+                        </h3>
+                        <div class="grid grid-cols-2 gap-3">
+                            <button onclick="switchTab('seating')" class="p-4 bg-pink-50/60 hover:bg-pink-100/70 text-pink-900 rounded-2xl text-left font-bold text-sm transition border border-pink-100 flex flex-col gap-2">
+                                <i class="fa-solid fa-border-all text-pink-500 text-xl"></i> 座位調動與高亮
+                            </button>
+                            <button onclick="switchTab('committee')" class="p-4 bg-purple-50/60 hover:bg-purple-100/70 text-purple-900 rounded-2xl text-left font-bold text-sm transition border border-purple-100 flex flex-col gap-2">
+                                <i class="fa-solid fa-users text-purple-500 text-xl"></i> 查看班會幹事
+                            </button>
+                            <button onclick="switchTab('timetable')" class="p-4 bg-sky-50/60 hover:bg-sky-100/70 text-sky-900 rounded-2xl text-left font-bold text-sm transition border border-sky-100 flex flex-col gap-2">
+                                <i class="fa-solid fa-calendar-days text-sky-500 text-xl"></i> 查看課程時間表
+                            </button>
+                            <button onclick="window.print()" class="p-4 bg-amber-50/60 hover:bg-amber-100/70 text-amber-900 rounded-2xl text-left font-bold text-sm transition border border-amber-100 flex flex-col gap-2">
+                                <i class="fa-solid fa-print text-amber-500 text-xl"></i> 一鍵列印工作台
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 座位表模塊 -->
+            <section id="tab-seating" class="tab-content hidden space-y-4">
+                <div class="bg-white p-4 rounded-3xl border border-pink-100 shadow-sm flex flex-wrap gap-3 items-center justify-between no-print">
+                    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                            <input type="text" id="seat-search" oninput="handleSearch()" placeholder="搜尋姓名..." class="pl-9 pr-3 py-2 text-sm bg-pink-50/50 border border-pink-100 rounded-xl focus:outline-none focus:border-pink-400 w-32">
+                        </div>
+                        <select id="group-filter" onchange="handleGroupHighlight()" class="px-3 py-2 text-sm bg-pink-50/50 border border-pink-100 rounded-xl focus:outline-none focus:border-pink-400 text-pink-900 font-medium">
+                            <option value="all">所有小組顯示</option>
+                            <option value="1">高亮 第 1 組</option>
+                            <option value="2">高亮 第 2 組</option>
+                            <option value="3">高亮 第 3 組</option>
+                            <option value="4">高亮 第 4 組</option>
+                            <option value="5">高亮 第 5 組</option>
+                            <option value="6">高亮 第 6 組</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 bg-pink-50/60 p-2 rounded-2xl border border-pink-200">
+                        <label class="text-xs font-bold text-pink-900 flex items-center gap-1 cursor-pointer">
+                            <input type="checkbox" id="select-all-seats" onchange="toggleSelectAllSeats(this.checked)" class="rounded text-pink-500 focus:ring-pink-400"> 全選
+                        </label>
+                        <span class="text-gray-300">|</span>
+                        <span class="text-xs text-pink-800 font-bold">批量改為：</span>
+                        <button onclick="batchAssignGroup('1')" class="px-2 py-1 bg-white hover:bg-pink-200 text-xs font-bold rounded-lg border border-pink-200 text-pink-800">第1組</button>
+                        <button onclick="batchAssignGroup('2')" class="px-2 py-1 bg-white hover:bg-pink-200 text-xs font-bold rounded-lg border border-pink-200 text-pink-800">第2組</button>
+                        <button onclick="batchAssignGroup('3')" class="px-2 py-1 bg-white hover:bg-pink-200 text-xs font-bold rounded-lg border border-pink-200 text-pink-800">第3組</button>
+                        <button onclick="batchAssignGroup('4')" class="px-2 py-1 bg-white hover:bg-pink-200 text-xs font-bold rounded-lg border border-pink-200 text-pink-800">第4組</button>
+                        <button onclick="batchAssignGroup('5')" class="px-2 py-1 bg-white hover:bg-pink-200 text-xs font-bold rounded-lg border border-pink-200 text-pink-800">第5組</button>
+                        <button onclick="batchAssignGroup('6')" class="px-2 py-1 bg-white hover:bg-pink-200 text-xs font-bold rounded-lg border border-pink-200 text-pink-800">第6組</button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="openBatchModal()" class="px-3 py-2 bg-pink-100 hover:bg-pink-200 text-pink-800 text-sm font-bold rounded-xl transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-import"></i> 空格批量輸入
+                        </button>
+                        <button onclick="clearSeats()" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-500 text-sm font-medium rounded-xl transition">
+                            <i class="fa-solid fa-trash-can"></i> 清空
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-pink-50/40 p-6 rounded-3xl border-2 border-dashed border-pink-200 min-w-[750px] overflow-x-auto relative">
+                    <div class="w-1/2 mx-auto bg-pink-200/80 text-pink-900 font-bold text-center py-2 rounded-2xl mb-8 tracking-widest shadow-inner text-sm">
+                        黑 板 / 講 台
+                    </div>
+                    <div id="seating-grid" class="grid grid-cols-7 gap-3 mb-10"></div>
+                    <div class="flex justify-end">
+                        <div class="w-40 h-20 bg-pink-300 text-pink-950 rounded-2xl shadow-sm flex flex-col items-center justify-center border-2 border-pink-400/30 relative">
+                            <span class="text-xs text-pink-800"><i class="fa-solid fa-chalkboard-user"></i> 教師桌</span>
+                            <span class="text-sm font-bold mt-0.5">班主任席</span>
+                            <div class="absolute -top-1 -right-1 w-3 h-3 bg-emerald-400 rounded-full border-2 border-white"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. 班會幹事名單 -->
+            <section id="tab-committee" class="tab-content hidden space-y-4">
+                <div class="flex justify-between items-center no-print">
+                    <h3 class="text-lg font-bold text-pink-900">班會幹事名單與職責</h3>
+                    <button onclick="saveCommitteeData()" class="px-4 py-2 bg-pink-400 hover:bg-pink-500 text-white rounded-xl text-sm font-medium transition shadow-sm">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i> 保存幹事名單
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-3xl border border-pink-100 shadow-sm overflow-hidden p-4">
+                    <table class="w-full text-left border-collapse min-w-[600px] border border-pink-100">
+                        <thead>
+                            <tr class="bg-pink-100/70 text-pink-900 font-bold text-sm border-b border-pink-200">
+                                <th class="p-3 border-r border-pink-200 w-1/3 text-center">職位</th>
+                                <th class="p-3 text-center">學生姓名</th>
+                            </tr>
+                        </thead>
+                        <tbody id="committee-table-body" class="divide-y divide-pink-100 text-sm text-gray-700"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 4. 課程時間表 -->
+            <section id="tab-timetable" class="tab-content hidden space-y-4">
+                <div class="bg-white p-4 rounded-3xl border border-pink-100 shadow-sm flex flex-wrap justify-between items-center gap-3 no-print">
+                    <div class="flex gap-2">
+                        <button onclick="switchTimetableType('class')" id="tt-btn-class" class="px-4 py-2 bg-pink-400 text-white font-bold rounded-xl text-sm transition shadow-sm">
+                            <i class="fa-solid fa-users text-xs mr-1"></i> 班級課程時間表
+                        </button>
+                        <button onclick="switchTimetableType('teacher')" id="tt-btn-teacher" class="px-4 py-2 bg-pink-50 text-pink-800 font-bold rounded-xl text-sm transition hover:bg-pink-100">
+                            <i class="fa-solid fa-user-tie text-xs mr-1"></i> 老師個人上課時間表
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative">
+                            <i class="fa-solid fa-highlighter absolute left-3 top-1/2 -translate-y-1/2 text-pink-400 text-xs"></i>
+                            <input type="text" id="tt-search" oninput="highlightTimetableSubject()" placeholder="高亮科目(如:中文)..." class="pl-8 pr-3 py-1.5 text-xs bg-pink-50/50 border border-pink-200 rounded-xl focus:outline-none focus:border-pink-400 w-36">
+                        </div>
+
+                        <button onclick="openTTBatchModal()" class="px-3 py-2 bg-purple-100 text-purple-800 hover:bg-purple-200 rounded-xl text-xs font-bold transition flex items-center gap-1">
+                            <i class="fa-solid fa-file-arrow-up"></i> 批量輸入/導入
+                        </button>
+                        
+                        <button onclick="toggleTimetableEdit()" id="timetable-edit-btn" class="px-3 py-2 bg-pink-100 text-pink-800 hover:bg-pink-200 rounded-xl text-xs font-bold transition">
+                            <i class="fa-solid fa-pen-to-square"></i> 逐格編輯
+                        </button>
+                        
+                        <button onclick="resetTimetable()" class="px-3 py-2 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-xl text-xs font-medium transition">
+                            <i class="fa-solid fa-rotate-left"></i> 重置
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-3xl border border-pink-200 shadow-sm overflow-hidden p-2 overflow-x-auto">
+                    <div class="p-2 mb-2 bg-pink-50/50 rounded-2xl flex justify-between items-center px-4">
+                        <span id="timetable-title-label" class="font-bold text-pink-900 text-sm">📌 班級課程時間表</span>
+                        <span class="text-xs text-pink-500 font-medium">支援隨時編輯、高亮與批量匯入</span>
+                    </div>
+                    <table id="timetable-main-table" class="w-full text-center border-collapse border border-gray-800 text-sm font-medium min-w-[700px]">
+                        <thead>
+                            <tr class="border-b border-gray-800">
+                                <th class="border-r border-gray-800 p-2 w-28"></th>
+                                <th class="border-r border-gray-800 p-2 font-bold">Day A</th>
+                                <th class="border-r border-gray-800 p-2 font-bold">Day B</th>
+                                <th class="border-r border-gray-800 p-2 font-bold">Day C</th>
+                                <th class="border-r border-gray-800 p-2 font-bold">Day D</th>
+                                <th class="border-r border-gray-800 p-2 font-bold">Day E</th>
+                                <th class="p-2 font-bold">Day F</th>
+                            </tr>
+                        </thead>
+                        <tbody id="timetable-body" class="divide-y divide-gray-800"></tbody>
+                    </table>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- 彈窗：單個座位編輯 Modal -->
+    <div id="seat-modal" class="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center hidden z-50 p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-xl border border-pink-100 space-y-4">
+            <h3 class="text-lg font-bold text-pink-900 border-b pb-2">編輯座位資料</h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-xs text-gray-400 font-bold block mb-1">中文姓名</label>
+                    <input type="text" id="modal-zh-name" placeholder="請輸入姓名" class="w-full bg-pink-50/50 border border-pink-100 rounded-xl p-2.5 text-sm focus:outline-none focus:border-pink-400">
+                </div>
+                <div>
+                    <label class="text-xs text-gray-400 font-bold block mb-1">英文姓名</label>
+                    <input type="text" id="modal-en-name" placeholder="Optional" class="w-full bg-pink-50/50 border border-pink-100 rounded-xl p-2.5 text-sm focus:outline-none focus:border-pink-400">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs text-gray-400 font-bold block mb-1">座位狀態/性別</label>
+                        <select id="modal-gender" class="w-full bg-pink-50/50 border border-pink-100 rounded-xl p-2.5 text-sm focus:outline-none focus:border-pink-400">
+                            <option value="male">男生 (粉藍色)</option>
+                            <option value="female">女生 (粉紅色)</option>
+                            <option value="empty">無人 (空格/空位)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs text-gray-400 font-bold block mb-1">所屬小組</label>
+                        <select id="modal-group" class="w-full bg-pink-50/50 border border-pink-100 rounded-xl p-2.5 text-sm focus:outline-none focus:border-pink-400">
+                            <option value="1">第 1 組</option>
+                            <option value="2">第 2 組</option>
+                            <option value="3">第 3 組</option>
+                            <option value="4">第 4 組</option>
+                            <option value="5">第 5 組</option>
+                            <option value="6">第 6 組</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeSeatModal()" class="px-4 py-2 bg-gray-100 text-gray-600 rounded-xl text-sm font-medium">取消</button>
+                <button onclick="saveSeatModal()" class="px-4 py-2 bg-pink-400 text-white rounded-xl text-sm font-medium hover:bg-pink-500">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈窗：座位空格批量輸入 Modal -->
+    <div id="batch-modal" class="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center hidden z-50 p-4">
+        <div class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-xl border border-pink-100 space-y-4">
+            <h3 class="text-lg font-bold text-pink-900 border-b pb-2">空格分隔 批量匯入學生</h3>
+            <p class="text-xs text-gray-400 leading-relaxed">
+                格式：<b>中文名 [英文名] [性別(男/女)] [組別(1-6)]</b>（用<b>空格</b>分隔，每行一位）
+            </p>
+            <textarea id="batch-input" rows="8" class="w-full bg-pink-50/30 border border-pink-100 rounded-2xl p-3 text-sm font-mono focus:outline-none focus:border-pink-400" placeholder="陳大文 Chan Tai Man 男 1&#10;李小玲 Lee Siu Ling 女 1"></textarea>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeBatchModal()" class="px-4 py-2 bg-gray-100 text-gray-600 rounded-xl text-sm font-medium">取消</button>
+                <button onclick="processBatchInput()" class="px-4 py-2 bg-pink-400 text-white rounded-xl text-sm font-medium hover:bg-pink-500">開始匯入</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈窗：課程時間表 批量輸入/導入 Modal -->
+    <div id="tt-batch-modal" class="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center hidden z-50 p-4">
+        <div class="bg-white w-full max-w-2xl rounded-3xl p-6 shadow-xl border border-pink-100 space-y-4">
+            <h3 class="text-lg font-bold text-pink-900 border-b pb-2">批量輸入/導入 課程時間表</h3>
+            <p class="text-xs text-gray-500 leading-relaxed">
+                每行為一節課，科目之間請用<b>空格</b>或 <b>Tab</b> 隔開（共 6 個 Day/星期）：
+            </p>
+            <textarea id="tt-batch-input" rows="10" class="w-full bg-pink-50/30 border border-pink-100 rounded-2xl p-3 text-xs font-mono focus:outline-none focus:border-pink-400 leading-relaxed" placeholder="中文 英文 數學 中文 英文 數學&#10;數學 中文 英文 常識 中文 視藝"></textarea>
+            <div class="flex justify-between items-center pt-2">
+                <button onclick="loadTTTemplateToTextarea()" class="text-xs text-pink-600 underline font-bold">載入目前時間表文字</button>
+                <div class="flex gap-2">
+                    <button onclick="closeTTBatchModal()" class="px-4 py-2 bg-gray-100 text-gray-600 rounded-xl text-sm font-medium">取消</button>
+                    <button onclick="processTTBatchInput()" class="px-4 py-2 bg-pink-400 text-white rounded-xl text-sm font-medium hover:bg-pink-500">覆蓋並套用時間表</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript 腳本 -->
+    <script>
+        // 全域變數定義
+        let seatingData = [];
+        let committeeData = [];
+        let classTimetableData = [];
+        let teacherTimetableData = [];
+        let currentTTType = 'class';
+        let isTimetableEditing = false;
+        let currentEditIndex = null;
+
+        const defaultCommitteeList = [
+            { role: "班長", name: "陳大文" }, { role: "科長 - 中文", name: "張小明" },
+            { role: "科長 - 英文", name: "John Smith" }, { role: "科長 - 數學", name: "李美麗" },
+            { role: "科長 - 常識", name: "王強" }, { role: "科長 - 視藝", name: "黃小花" },
+            { role: "科長 - 圖書", name: "劉智勇" }, { role: "科長 - 資訊科技", name: "趙科技" },
+            { role: "科長 - 音樂", name: "周音律" }, { role: "科長 - 生命教育", name: "林心柔" },
+            { role: "科長 - 宗教", name: "吳平安" }, { role: "科長 - 體育", name: "蔡強健" },
+            { role: "課室清潔大使", name: "全班" }, { role: "環保隊長", name: "鄭綠意" },
+            { role: "課室圖書館管理員", name: "許書香" }, { role: "課室日誌紀錄員", name: "謝筆墨" },
+            { role: "IT小幫手", name: "郭數碼" }, { role: "膳長", name: "馮健康" },
+            { role: "值日生", name: "全班順學號輪流" }
+        ];
+
+        const defaultClassTimetable = [
+            { time: "7:45 - 7:55", label: "", type: "span", text: "閱 讀 課   /   早 操" },
+            { time: "7:55 - 8:05", label: "", type: "span", text: "早 禱   /   班 主 任 課" },
+            { time: "8:05 - 8:40", label: "（一）", type: "grid", data: ["中文", "英文", "數學", "中文", "英文", "數學"] },
+            { time: "8:40 - 9:15", label: "（二）", type: "grid", data: ["數學", "中文", "英文", "常識", "中文", "視藝"] },
+            { time: "9:15 - 9:30", label: "", type: "span", text: "小   息" },
+            { time: "9:30 - 10:05", label: "（三）", type: "grid", data: ["英文", "數學", "中文", "體育", "數學", "音樂"] },
+            { time: "10:05 - 10:40", label: "（四）", type: "grid", data: ["常識", "常識", "體育", "音樂", "常識", "中文"] },
+            { time: "10:40 - 10:50", label: "", type: "span", text: "小   息" },
+            { time: "10:50 - 11:25", label: "（五）", type: "grid", data: ["視藝", "電腦", "普通話", "英文", "宗教", "英文"] },
+            { time: "11:25 - 12:00", label: "（六）", type: "grid", data: ["視藝", "圖書", "英文", "數學", "中文", "常識"] },
+            { time: "12:00 - 12:10", label: "", type: "span", text: "小   息" },
+            { time: "12:10 - 12:45", label: "（七）", type: "grid", data: ["音樂", "體育", "常識", "視藝", "電腦", "班會"] },
+            { time: "12:45 - 1:40", label: "", type: "span", text: "午   膳" },
+            { type: "header_days", days: ["星期一", "星期二", "星期三", "星期四", "星期五"] },
+            { time: "1:40 - 2:15", label: "（八）", type: "grid_five", data: ["中文", "英文", "數學", "常識", "德育"] },
+            { time: "2:15 - 3:05", label: "（九）", type: "grid_five_special", data: ["周會", "", "", "2:15 放學", ""] },
+            { time: "3:05", label: "", type: "span", text: "放   學" }
+        ];
+
+        // 頁面切換控制
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => {
+                el.classList.add('hidden');
+                el.classList.remove('block');
+            });
+            
+            const target = document.getElementById(`tab-${tabId}`);
+            if(target) {
+                target.classList.remove('hidden');
+                target.classList.add('block');
+            }
+
+            const titles = {
+                dashboard: '總覽工作台',
+                seating: '班級座位表 (5行 x 7列)',
+                committee: '班會幹事名單',
+                timetable: '課程時間表'
+            };
+            
+            const pageTitle = document.getElementById('page-title');
+            if(pageTitle) pageTitle.innerText = titles[tabId] || '工作台';
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.className = "nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-pink-400 text-white font-medium shadow-sm transition hover:bg-pink-500";
+                } else {
+                    btn.className = "nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-pink-800 hover:bg-pink-100/70 font-medium transition";
+                }
+            });
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('w-64');
+            sidebar.classList.toggle('w-20');
+            document.querySelectorAll('.sidebar-text').forEach(el => el.classList.toggle('hidden'));
+        }
+
+        function generateDefaultStudents() {
+            const list = [];
+            for(let i = 1; i <= 35; i++) {
+                if(i <= 27) {
+                    list.push({
+                        id: i,
+                        zhName: `學生 ${i}`,
+                        enName: `Student ${i}`,
+                        gender: i % 2 === 0 ? 'female' : 'male',
+                        group: `${(i % 6) + 1}`,
+                        selected: false
+                    });
+                } else {
+                    list.push({ id: i, zhName: '', enName: '', gender: 'empty', group: '1', selected: false });
+                }
+            }
+            return list;
+        }
+
+        function renderSeatingGrid() {
+            const grid = document.getElementById('seating-grid');
+            if(!grid) return;
+            grid.innerHTML = '';
+
+            seatingData.forEach((seat, index) => {
+                const isAisle = (index % 7 === 2 || index % 7 === 4); 
+
+                let bgColor = "bg-gray-50/60 border-dashed border-gray-200 text-gray-400 hover:bg-pink-50/50 hover:border-pink-300 cursor-pointer";
+                if(seat.gender === 'male') bgColor = "bg-sky-100/90 border-sky-200 text-sky-900 shadow-sm hover:bg-sky-200/80 cursor-grab";
+                if(seat.gender === 'female') bgColor = "bg-pink-100/90 border-pink-200 text-pink-900 shadow-sm hover:bg-pink-200/80 cursor-grab";
+
+                const card = document.createElement('div');
+                card.className = `seat-card border-2 rounded-2xl p-2 h-20 flex flex-col justify-between relative transition duration-200 drag-handle ${bgColor} ${isAisle ? 'mr-2' : ''}`;
+                card.dataset.index = index;
+                card.dataset.group = seat.group;
+
+                const checkboxHTML = `<input type="checkbox" ${seat.selected ? 'checked' : ''} onchange="toggleSelectSeat(${index}, this.checked)" onclick="event.stopPropagation()" class="no-print rounded text-pink-500 focus:ring-pink-400 w-3.5 h-3.5 cursor-pointer">`;
+
+                if (seat.gender !== 'empty') {
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start">
+                            <div class="flex items-center gap-1">
+                                ${checkboxHTML}
+                                <span class="text-[10px] font-bold opacity-60 bg-white/70 px-1.5 py-0.5 rounded-md">第 ${seat.group} 組</span>
+                            </div>
+                            <button onclick="openSeatModal(${index})" class="text-xs hover:text-pink-600 no-print"><i class="fa-solid fa-pen"></i></button>
+                        </div>
+                        <div class="text-center my-auto">
+                            <div class="font-bold text-sm tracking-wide leading-tight truncate">${seat.zhName}</div>
+                            <div class="text-[11px] opacity-75 font-medium truncate">${seat.enName}</div>
+                        </div>
+                    `;
+                } else {
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start no-print">
+                            <div class="flex items-center gap-1">
+                                ${checkboxHTML}
+                                <span class="text-[10px] font-bold text-gray-300">空格</span>
+                            </div>
+                            <button onclick="openSeatModal(${index})" class="text-xs text-gray-400 hover:text-pink-600"><i class="fa-solid fa-plus"></i></button>
+                        </div>
+                        <div onclick="openSeatModal(${index})" class="text-center my-auto w-full h-full flex items-center justify-center">
+                            <span class="text-xs text-gray-300 font-medium">+ 新增學生</span>
+                        </div>
+                    `;
+                }
+
+                grid.appendChild(card);
+            });
+        }
+
+        function toggleSelectSeat(index, isChecked) {
+            seatingData[index].selected = isChecked;
+        }
+
+        function toggleSelectAllSeats(isChecked) {
+            seatingData.forEach(s => s.selected = isChecked);
+            renderSeatingGrid();
+        }
+
+        function batchAssignGroup(targetGroup) {
+            const selectedCount = seatingData.filter(s => s.selected).length;
+            if (selectedCount === 0) {
+                alert("請先在座位卡片左上角勾選要更改組別的學生！");
+                return;
+            }
+
+            seatingData.forEach(s => {
+                if (s.selected) {
+                    s.group = targetGroup;
+                    s.selected = false;
+                }
+            });
+
+            const selAll = document.getElementById('select-all-seats');
+            if(selAll) selAll.checked = false;
+            saveSeatingData();
+            renderSeatingGrid();
+        }
+
+        function initDragAndDrop() {
+            const grid = document.getElementById('seating-grid');
+            if(grid && typeof Sortable !== 'undefined') {
+                new Sortable(grid, {
+                    animation: 200,
+                    ghostClass: 'ghost-card',
+                    onEnd: function (evt) {
+                        const movedItem = seatingData.splice(evt.oldIndex, 1)[0];
+                        seatingData.splice(evt.newIndex, 0, movedItem);
+                        saveSeatingData();
+                        renderSeatingGrid();
+                    }
+                });
+            }
+        }
+
+        function handleSearch() {
+            const val = document.getElementById('seat-search').value.toLowerCase();
+            document.querySelectorAll('.seat-card').forEach((card, idx) => {
+                const s = seatingData[idx];
+                if (s.zhName.toLowerCase().includes(val) || s.enName.toLowerCase().includes(val)) {
+                    card.classList.remove('opacity-20');
+                } else {
+                    card.classList.add('opacity-20');
+                }
+            });
+        }
+
+        function handleGroupHighlight() {
+            const selectedGroup = document.getElementById('group-filter').value;
+            document.querySelectorAll('.seat-card').forEach((card) => {
+                if (selectedGroup === 'all' || card.dataset.group === selectedGroup) {
+                    card.classList.remove('opacity-20', 'ring-4', 'ring-pink-400');
+                    if (selectedGroup !== 'all') card.classList.add('ring-4', 'ring-pink-400');
+                } else {
+                    card.classList.add('opacity-20');
+                    card.classList.remove('ring-4', 'ring-pink-400');
+                }
+            });
+        }
+
+        function openSeatModal(index) {
+            currentEditIndex = index;
+            const data = seatingData[index];
+            document.getElementById('modal-zh-name').value = data.zhName || '';
+            document.getElementById('modal-en-name').value = data.enName || '';
+            document.getElementById('modal-gender').value = data.gender || 'male';
+            document.getElementById('modal-group').value = data.group || '1';
+            document.getElementById('seat-modal').classList.remove('hidden');
+        }
+
+        function closeSeatModal() { document.getElementById('seat-modal').classList.add('hidden'); }
+
+        function saveSeatModal() {
+            if (currentEditIndex !== null) {
+                const zhName = document.getElementById('modal-zh-name').value.trim();
+                const enName = document.getElementById('modal-en-name').value.trim();
+                let gender = document.getElementById('modal-gender').value;
+
+                if (!zhName && !enName) {
+                    gender = 'empty';
+                } else if (gender === 'empty' && (zhName || enName)) {
+                    gender = 'male';
+                }
+
+                seatingData[currentEditIndex] = {
+                    ...seatingData[currentEditIndex],
+                    zhName: zhName,
+                    enName: enName,
+                    gender: gender,
+                    group: document.getElementById('modal-group').value
+                };
+                saveSeatingData();
+                renderSeatingGrid();
+                closeSeatModal();
+            }
+        }
+
+        function openBatchModal() { document.getElementById('batch-modal').classList.remove('hidden'); }
+        function closeBatchModal() { document.getElementById('batch-modal').classList.add('hidden'); }
+
+        function processBatchInput() {
+            const text = document.getElementById('batch-input').value.trim();
+            if (!text) return;
+
+            const lines = text.split('\n').slice(0, 35);
+            lines.forEach((line, idx) => {
+                const parts = line.trim().split(/\s+/);
+                if (parts.length > 0 && parts[0] !== '') {
+                    let zhName = parts[0];
+                    let enName = '';
+                    let gender = 'male';
+                    let group = '1';
+
+                    let remaining = parts.slice(1);
+                    if (remaining.length > 0 && /^[1-6]$/.test(remaining[remaining.length - 1])) {
+                        group = remaining.pop();
+                    }
+                    if (remaining.length > 0) {
+                        const lastPart = remaining[remaining.length - 1].toLowerCase();
+                        if (['女', 'female', 'f'].includes(lastPart)) {
+                            gender = 'female';
+                            remaining.pop();
+                        } else if (['男', 'male', 'm'].includes(lastPart)) {
+                            gender = 'male';
+                            remaining.pop();
+                        }
+                    }
+                    if (remaining.length > 0) enName = remaining.join(' ');
+
+                    seatingData[idx] = {
+                        id: idx + 1,
+                        zhName: zhName,
+                        enName: enName,
+                        gender: gender,
+                        group: group,
+                        selected: false
+                    };
+                }
+            });
+
+            saveSeatingData();
+            renderSeatingGrid();
+            closeBatchModal();
+        }
+
+        function clearSeats() {
+            if (confirm("確定要將所有座位設定為【空格/空位】嗎？")) {
+                seatingData = seatingData.map(s => ({ ...s, zhName: '', enName: '', gender: 'empty', selected: false }));
+                saveSeatingData();
+                renderSeatingGrid();
+            }
+        }
+
+        function saveSeatingData() { localStorage.setItem('seatingData', JSON.stringify(seatingData)); }
+
+        function renderCommitteeTable() {
+            const tbody = document.getElementById('committee-table-body');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+            committeeData.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-pink-50/30 transition";
+                tr.innerHTML = `
+                    <td class="p-3 border-r border-pink-100 font-bold text-pink-900 bg-pink-50/20 text-center">${item.role}</td>
+                    <td class="p-2">
+                        <input type="text" value="${item.name}" onchange="updateCommitteeItem(${index}, this.value)" class="w-full text-center bg-transparent border border-transparent hover:border-pink-200 focus:border-pink-400 rounded-lg p-1 text-sm focus:outline-none">
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateCommitteeItem(index, value) { committeeData[index].name = value; }
+        function saveCommitteeData() {
+            localStorage.setItem('committeeData', JSON.stringify(committeeData));
+            alert("班會幹事名單已成功保存！");
+        }
+
+        function switchTimetableType(type) {
+            currentTTType = type;
+            const isClass = type === 'class';
+            
+            document.getElementById('tt-btn-class').className = isClass 
+                ? "px-4 py-2 bg-pink-400 text-white font-bold rounded-xl text-sm transition shadow-sm"
+                : "px-4 py-2 bg-pink-50 text-pink-800 font-bold rounded-xl text-sm transition hover:bg-pink-100";
+            
+            document.getElementById('tt-btn-teacher').className = !isClass 
+                ? "px-4 py-2 bg-pink-400 text-white font-bold rounded-xl text-sm transition shadow-sm"
+                : "px-4 py-2 bg-pink-50 text-pink-800 font-bold rounded-xl text-sm transition hover:bg-pink-100";
+
+            document.getElementById('timetable-title-label').innerText = isClass 
+                ? "📌 班級課程時間表" 
+                : "📌 老師個人上課時間表 (班主任授課節數)";
+
+            renderTimetable();
+        }
+
+        function renderTimetable() {
+            const tbody = document.getElementById('timetable-body');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+            const activeData = currentTTType === 'class' ? classTimetableData : teacherTimetableData;
+
+            activeData.forEach((row, rowIndex) => {
+                const tr = document.createElement('tr');
+
+                if (row.type === 'span') {
+                    tr.innerHTML = `
+                        <td class="border-r border-gray-800 p-2 text-xs font-bold bg-pink-50/30">${row.time}</td>
+                        <td colspan="6" class="p-2 font-bold tracking-widest bg-pink-100/20 text-center">${row.text}</td>
+                    `;
+                } 
+                else if (row.type === 'grid') {
+                    let cellsHTML = `<td class="border-r border-gray-800 p-2 text-xs font-bold bg-pink-50/30">
+                        <div>${row.label}</div>
+                        <div class="text-[11px] text-gray-500">${row.time}</div>
+                    </td>`;
+
+                    row.data.forEach((cell, colIndex) => {
+                        const isLast = colIndex === 5;
+                        const borderStyle = isLast ? '' : 'border-r border-gray-800';
+
+                        if (isTimetableEditing) {
+                            cellsHTML += `<td class="${borderStyle} p-1"><input type="text" value="${cell}" onchange="updateTimetableCell(${rowIndex}, ${colIndex}, this.value)" class="w-full text-center bg-pink-50 border border-pink-200 rounded p-1 text-sm"></td>`;
+                        } else {
+                            cellsHTML += `<td class="tt-cell ${borderStyle} p-2 text-center">${cell}</td>`;
+                        }
+                    });
+                    tr.innerHTML = cellsHTML;
+                }
+                else if (row.type === 'header_days') {
+                    let daysHTML = `<td class="border-r border-gray-800 bg-gray-50"></td>`;
+                    row.days.forEach((day, dIdx) => {
+                        const isLast = dIdx === 4;
+                        daysHTML += `<td class="${isLast ? '' : 'border-r border-gray-800'} p-2 font-bold text-center bg-pink-100/40">${day}</td>`;
+                    });
+                    daysHTML += `<td class="bg-gray-50"></td>`;
+                    tr.innerHTML = daysHTML;
+                }
+                else if (row.type === 'grid_five' || row.type === 'grid_five_special') {
+                    let cellsHTML = `<td class="border-r border-gray-800 p-2 text-xs font-bold bg-pink-50/30">
+                        <div>${row.label}</div>
+                        <div class="text-[11px] text-gray-500">${row.time}</div>
+                    </td>`;
+
+                    row.data.forEach((cell, colIndex) => {
+                        if (isTimetableEditing) {
+                            cellsHTML += `<td class="border-r border-gray-800 p-1"><input type="text" value="${cell}" onchange="updateTimetableCell(${rowIndex}, ${colIndex}, this.value)" class="w-full text-center bg-pink-50 border border-pink-200 rounded p-1 text-sm"></td>`;
+                        } else {
+                            cellsHTML += `<td class="tt-cell border-r border-gray-800 p-2 text-center">${cell}</td>`;
+                        }
+                    });
+
+                    if(row.type === 'grid_five_special') {
+                        cellsHTML += `<td class="p-2 text-center text-xs"></td>`;
+                    } else {
+                        cellsHTML += `<td class="p-2 text-center text-xs bg-pink-50/20"><div>（八）</div><div>1:40 - 2:15</div></td>`;
+                    }
+
+                    tr.innerHTML = cellsHTML;
+                }
+
+                tbody.appendChild(tr);
+            });
+
+            highlightTimetableSubject();
+        }
+
+        function highlightTimetableSubject() {
+            const searchInput = document.getElementById('tt-search');
+            if(!searchInput) return;
+            const query = searchInput.value.trim().toLowerCase();
+            document.querySelectorAll('.tt-cell').forEach(cell => {
+                const text = cell.innerText.trim().toLowerCase();
+                if (query !== '' && text.includes(query)) {
+                    cell.classList.add('highlight-cell');
+                } else {
+                    cell.classList.remove('highlight-cell');
+                }
+            });
+        }
+
+        function openTTBatchModal() {
+            loadTTTemplateToTextarea();
+            document.getElementById('tt-batch-modal').classList.remove('hidden');
+        }
+        function closeTTBatchModal() { document.getElementById('tt-batch-modal').classList.add('hidden'); }
+
+        function loadTTTemplateToTextarea() {
+            const activeData = currentTTType === 'class' ? classTimetableData : teacherTimetableData;
+            let textLines = [];
+            activeData.forEach(row => {
+                if (row.type === 'grid' || row.type === 'grid_five' || row.type === 'grid_five_special') {
+                    textLines.push(row.data.join(" "));
+                }
+            });
+            document.getElementById('tt-batch-input').value = textLines.join("\n");
+        }
+
+        function processTTBatchInput() {
+            const text = document.getElementById('tt-batch-input').value.trim();
+            if (!text) return;
+
+            const lines = text.split('\n');
+            const activeData = currentTTType === 'class' ? classTimetableData : teacherTimetableData;
+            let lineIndex = 0;
+
+            activeData.forEach(row => {
+                if ((row.type === 'grid' || row.type === 'grid_five' || row.type === 'grid_five_special') && lineIndex < lines.length) {
+                    const items = lines[lineIndex].trim().split(/\s+/);
+                    for (let i = 0; i < row.data.length; i++) {
+                        row.data[i] = items[i] || "";
+                    }
+                    lineIndex++;
+                }
+            });
+
+            if (currentTTType === 'class') {
+                localStorage.setItem('classTimetableData', JSON.stringify(classTimetableData));
+            } else {
+                localStorage.setItem('teacherTimetableData', JSON.stringify(teacherTimetableData));
+            }
+
+            renderTimetable();
+            closeTTBatchModal();
+        }
+
+        function toggleTimetableEdit() {
+            isTimetableEditing = !isTimetableEditing;
+            const btn = document.getElementById('timetable-edit-btn');
+            btn.innerHTML = isTimetableEditing 
+                ? `<i class="fa-solid fa-check text-emerald-600"></i> 保存修改` 
+                : `<i class="fa-solid fa-pen-to-square"></i> 逐格編輯`;
+            renderTimetable();
+        }
+
+        function updateTimetableCell(rowIndex, colIndex, val) {
+            if (currentTTType === 'class') {
+                classTimetableData[rowIndex].data[colIndex] = val;
+                localStorage.setItem('classTimetableData', JSON.stringify(classTimetableData));
+            } else {
+                teacherTimetableData[rowIndex].data[colIndex] = val;
+                localStorage.setItem('teacherTimetableData', JSON.stringify(teacherTimetableData));
+            }
+        }
+
+        function resetTimetable() {
+            if (confirm(`確定要還原【${currentTTType === 'class' ? '班級課程時間表' : '老師個人上課時間表'}】至預設值嗎？`)) {
+                if (currentTTType === 'class') {
+                    classTimetableData = JSON.parse(JSON.stringify(defaultClassTimetable));
+                    localStorage.setItem('classTimetableData', JSON.stringify(classTimetableData));
+                } else {
+                    teacherTimetableData = JSON.parse(JSON.stringify(defaultClassTimetable));
+                    localStorage.setItem('teacherTimetableData', JSON.stringify(teacherTimetableData));
+                }
+                renderTimetable();
+            }
+        }
+
+        function exportAllData() {
+            const TODAY = new Date();
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
+                seating: seatingData,
+                committee: committeeData,
+                classTimetable: classTimetableData,
+                teacherTimetable: teacherTimetableData
+            }));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `班主任工作台數據備份_${TODAY.toISOString().slice(0,10)}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+
+        // 初始化安全載入
+        document.addEventListener("DOMContentLoaded", function() {
+            const TODAY = new Date();
+            const dateEl = document.getElementById('dash-date');
+            if(dateEl) dateEl.innerText = `${TODAY.getFullYear()}/${TODAY.getMonth()+1}/${TODAY.getDate()}`;
+
+            seatingData = JSON.parse(localStorage.getItem('seatingData')) || generateDefaultStudents();
+            committeeData = JSON.parse(localStorage.getItem('committeeData')) || defaultCommitteeList;
+            classTimetableData = JSON.parse(localStorage.getItem('classTimetableData')) || defaultClassTimetable;
+            teacherTimetableData = JSON.parse(localStorage.getItem('teacherTimetableData')) || JSON.parse(JSON.stringify(defaultClassTimetable));
+
+            renderSeatingGrid();
+            renderCommitteeTable();
+            renderTimetable();
+            initDragAndDrop();
+        });
+    </script>
+</body>
+</html>
